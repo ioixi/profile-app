@@ -1,0 +1,374 @@
+/* ==========================================================================
+   黄色 カラフル ポップ 漫画風 自己紹介シート (A4専用・絶対位置固定・資格バッジ版)
+   ========================================================================== */
+
+/* 外殻コンテナ: A4サイズ固定・ポップな黄色背景 */
+.template-pattern-04 {
+    width: 210mm;
+    height: 297mm;
+    position: relative;
+    overflow: hidden;
+    background-color: #f7dc6f; /* ベースのポップなイエロー */
+    box-sizing: border-box;
+    font-family: 'Impact', 'Arial Black', 'Mplus 1p', 'Hiragino Kaku Gothic ProN', sans-serif;
+    color: #222222;
+}
+
+/* 漫画風のドットパターン（網点効果）をCSSグラデーションで再現 */
+.template-pattern-04 .manga-bg-dots {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: radial-gradient(#f1c40f 20%, transparent 20%);
+    background-size: 8mm 8mm;
+    opacity: 0.6;
+    z-index: 1;
+}
+
+/* アメコミ風の背景斜めストライプアクセント */
+.template-pattern-04 .manga-bg-stripe {
+    position: absolute;
+    top: -50mm;
+    left: -50mm;
+    width: 300mm;
+    height: 150mm;
+    background: linear-gradient(135deg, rgba(230,126,34,0.2) 25%, transparent 25%, transparent 50%, rgba(230,126,34,0.2) 50%, rgba(230,126,34,0.2) 75%, transparent 75%, transparent);
+    background-size: 20mm 20mm;
+    transform: rotate(-5deg);
+    z-index: 1;
+}
+
+/* 共通パーツ：漫画の「コマ」をイメージした極太黒枠 */
+.template-pattern-04 .manga-box {
+    position: absolute;
+    border: 3.5px solid #222222;
+    background-color: #ffffff;
+    box-shadow: 5px 5px 0px #222222; /* 漫画風の硬い影 */
+    z-index: 2;
+    padding: 4mm;
+    box-sizing: border-box;
+    border-radius: 4px;
+}
+
+/* 1. 顔写真＆氏名エリア（左上大コマ風・傾き配置） */
+.template-pattern-04 .box-photo {
+    top: 12mm;
+    left: 12mm;
+    width: 90mm;
+    height: 84mm;
+    transform: rotate(-1.5deg); /* コマをあえて少し傾ける */
+    padding: 3mm;
+}
+
+.template-pattern-04 .photo-frame-face {
+    width: 100%;
+    height: 54mm;
+    border: 2px solid #222222;
+    background-color: #e5e7eb;
+    overflow: hidden;
+}
+
+.template-pattern-04 .photo-frame-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* 引き気味に表示するために少し縮小し、顔の上寄せを意図して位置を調整 */
+    transform: scale(0.92);
+    transform-origin: center top;
+    object-position: center 35%;
+}
+
+.template-pattern-04 .box-photo .name-area {
+    margin-top: 2mm;
+    text-align: center;
+}
+
+.template-pattern-04 .box-photo .name-text {
+    font-size: 18pt;
+    font-weight: 900;
+    color: #222222;
+    border-bottom: 2px dashed #222222;
+    display: inline-block;
+    padding-bottom: 0.5mm;
+}
+
+.template-pattern-04 .box-photo .nickname-text {
+    font-size: 11pt;
+    font-weight: bold;
+    color: #e67e22;
+    margin-top: 1mm;
+}
+
+/* 2. 基本情報テーブル（中央小コマ） */
+.template-pattern-04 .box-info {
+    top: 102mm;
+    left: 12mm;
+    width: 90mm;
+    height: 38mm;
+    background-color: #f9f9f9;
+}
+
+.template-pattern-04 .box-info .info-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.template-pattern-04 .box-info .info-table th,
+.template-pattern-04 .box-info .info-table td {
+    padding: 1.5mm 2mm;
+    font-size: 10pt;
+    border-bottom: 1px solid #222222;
+}
+
+.template-pattern-04 .box-info .info-table th {
+    font-weight: bold;
+    color: #e74c3c;
+    text-align: left;
+    width: 25mm;
+}
+
+/* 3. プロフィール・趣味特技（左下大コマ） */
+.template-pattern-04 .box-like {
+    top: 149mm;
+    left: 12mm;
+    width: 92mm;
+    height: 64mm;
+}
+
+/* アメコミ風飛び出しバッジ */
+.template-pattern-04 .box-like .box-badge {
+    position: absolute;
+    top: -5mm;
+    left: 4mm;
+    background-color: #e67e22; /* オレンジ */
+    color: #ffffff;
+    font-size: 11pt;
+    font-weight: bold;
+    padding: 1mm 4mm;
+    border: 2px solid #222222;
+    border-radius: 4px;
+    transform: rotate(-3deg);
+    box-shadow: 2px 2px 0px #222222;
+}
+
+.template-pattern-04 .box-like .list-content {
+    list-style: none;
+    padding: 0;
+    margin: 4mm 0 0 0;
+}
+
+.template-pattern-04 .box-like .list-content li {
+    font-size: 10.5pt;
+    line-height: 1.6;
+    margin-bottom: 2.5mm;
+    border-bottom: 1px dotted #cccccc;
+    padding-bottom: 1mm;
+}
+
+/* 4. 取得資格エリア（左側最下部・ポップなバッジデザイン） */
+.template-pattern-04 .box-licenses {
+    top: 223mm;
+    left: 12mm;
+    width: 92mm;
+    height: 60mm;
+}
+
+/* 飛び出す赤色資格バッジ */
+.template-pattern-04 .box-licenses .license-badge {
+    position: absolute;
+    top: -5mm;
+    left: 4mm;
+    background-color: #e74c3c; /* 赤 */
+    color: #ffffff;
+    font-size: 11.5pt;
+    font-weight: bold;
+    padding: 1mm 4mm;
+    border: 2px solid #222222;
+    border-radius: 4px;
+    transform: rotate(2deg);
+    box-shadow: 2px 2px 0px #222222;
+}
+
+.template-pattern-04 .box-licenses .license-title {
+    font-size: 10.5pt;
+    font-weight: bold;
+    color: #222222;
+    margin-top: 5mm;
+    margin-bottom: 1mm;
+    background-color: #f1c40f;
+    display: inline-block;
+    padding: 0.2mm 2mm;
+    border-radius: 2px;
+}
+
+.template-pattern-04 .box-licenses .license-title:first-of-type {
+    margin-top: 4mm;
+}
+
+.template-pattern-04 .box-licenses .license-text {
+    font-size: 11pt;
+    font-weight: bold;
+    color: #34495e;
+    padding-left: 2mm;
+    line-height: 1.4;
+}
+
+/* 5. 目標・将来の夢エリア（右側上段・メッセージ枠の40%相当） */
+.template-pattern-04 .box-dream {
+    top: 12mm;
+    right: 10mm;
+    width: 92mm;
+    height: 51mm;
+    background-color: #ffffff;
+    padding: 5mm 5mm;
+}
+
+.template-pattern-04 .box-dream .dream-badge {
+    position: absolute;
+    top: -5mm;
+    left: 4mm;
+    background-color: #3498db; /* ブルー（メッセージのグリーンと区別） */
+    color: #ffffff;
+    font-size: 10pt;
+    font-weight: bold;
+    padding: 1mm 3mm;
+    border: 2px solid #222222;
+    border-radius: 4px;
+    transform: rotate(-2deg);
+    box-shadow: 2px 2px 0px #222222;
+    white-space: nowrap;
+}
+
+.template-pattern-04 .box-dream .dream-text {
+    font-size: 10.5pt;
+    font-weight: bold;
+    line-height: 1.6;
+    color: #222222;
+    margin-top: 3mm;
+    overflow: hidden;
+}
+
+/* 6. メッセージエリア（右側・目標枠の下に配置・高さは従来の60%相当） */
+.template-pattern-04 .box-message {
+    /* 目標枠下(63mm)とお問い合わせ上(154mm)の間で、上下の隙間が同じ7mmになる位置 */
+    top: 70mm;
+    right: 10mm;
+    width: 92mm;
+    height: 77mm;
+    background-color: #ffffff;
+    padding: 5mm 5mm;
+}
+
+.template-pattern-04 .box-message .message-badge {
+    position: absolute;
+    top: -5mm;
+    left: 4mm;
+    background-color: #2ecc71; /* グリーン */
+    color: #ffffff;
+    font-size: 11.5pt;
+    font-weight: bold;
+    padding: 1mm 4mm;
+    border: 2px solid #222222;
+    border-radius: 4px;
+    transform: rotate(2deg);
+    box-shadow: 2px 2px 0px #222222;
+}
+
+.template-pattern-04 .box-message .message-text {
+    font-size: 11pt;
+    font-weight: bold;
+    line-height: 1.6;
+    color: #222222;
+    margin-top: 3mm;
+    overflow: hidden;
+}
+
+/* 7. お問い合わせエリア（共通パーツ：右側中段） */
+.template-pattern-04 .box-contact {
+    top: 154mm;
+    right: 10mm;
+    width: 92mm;
+    height: 66mm;
+    padding: 4mm 5mm;
+    background-color: #34495e;
+    color: #ffffff;
+}
+
+.template-pattern-04 .box-contact .contact-title {
+    font-size: 12pt;
+    font-weight: bold;
+    color: #ffffff;
+    border-bottom: 2px solid #f1c40f;
+    padding-bottom: 1.5mm;
+    margin-bottom: 3mm;
+    word-break: break-all;
+}
+
+.template-pattern-04 .box-contact .contact-content {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.template-pattern-04 .box-contact .contact-content li {
+    font-size: 9.5pt;
+    line-height: 1.5;
+    margin-bottom: 2mm;
+}
+
+.template-pattern-04 .box-contact .contact-content li strong {
+    color: #f1c40f;
+}
+
+/* 8. 学校写真エリア（右側最下部・4分割表示） */
+.template-pattern-04 .box-school-photo {
+    top: 226mm;
+    right: 10mm;
+    width: 92mm;
+    height: 56mm;
+    padding: 2mm;
+    overflow: hidden;
+}
+
+.template-pattern-04 .box-school-photo .photo-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2mm;
+    width: 100%;
+    height: 100%;
+}
+
+.template-pattern-04 .box-school-photo .photo-frame-school {
+    width: calc(50% - 1mm);
+    height: calc(50% - 1mm);
+    background-color: #e5e7eb;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.template-pattern-04 .box-school-photo .photo-frame-school img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* 印刷（PDF出力）用最適化設定 */
+@media print {
+    body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+    .template-pattern-04 {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 210mm;
+        height: 297mm;
+        margin: 0 !important;
+        padding: 0 !important;
+        page-break-inside: avoid;
+        page-break-after: avoid;
+        -webkit-print-color-adjust: exact;
+        color-adjust: exact;
+    }
+}

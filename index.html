@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>folio.</title>
+
+    <!-- PWA: アプリ名・テーマ色・ホーム画面追加用 -->
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="学生プロフィールカード作成アプリ">
+    <link rel="manifest" href="./manifest.json">
+    <!-- iOS（Safari）でホーム画面に追加したときの設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="folio.">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <link rel="stylesheet" href="css/style-pattern-01.css">
+    <link rel="stylesheet" href="css/style-pattern-02.css">
+    <link rel="stylesheet" href="css/style-pattern-03.css">
+    <link rel="stylesheet" href="css/style-pattern-04.css">
+    
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 20px; background: #f0f2f5; color: #333; }
+        /* iPad: ネイティブの select/input には touch-action を付けない（2回タップ問題の原因になる） */
+        .btn, .toggle-btn, .student-item, .student-card, .thumb-item { touch-action: manipulation; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: #1a1a1a; border-bottom: 2px solid #e4e6eb; padding-bottom: 10px; }
+        .search-box { background: #f7f8fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e4e6eb; }
+        /* Excel選択・写真フォルダ読み込みを縦に並べる */
+        .file-input-row { display: block; margin-bottom: 12px; }
+        .file-input-row:last-child { margin-bottom: 0; }
+        .file-input-row label { display: inline-block; margin-right: 8px; }
+        .file-input-status { display: inline; margin-left: 8px; font-size: 13px; color: #65676b; vertical-align: middle; }
+        /* iPad: 16px未満だとフォーカス時に自動ズームし、次のタップが空打ちになる */
+        .search-box input, .search-box select { margin: 5px; padding: 10px; border: 1px solid #ccd0d5; border-radius: 6px; font-size: 16px; }
+        .main-layout { display: flex; gap: 25px; }
+        .list-panel { flex: 1; border: 1px solid #e4e6eb; border-radius: 8px; padding: 15px; background: #ffffff; max-height: 750px; overflow-y: auto; }
+
+        /* ===== card-panel: プレビューエリア ===== */
+        .card-panel {
+            flex: 2;
+            background: #f7f8fa;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e4e6eb;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 0;
+        }
+
+        /* ===== スケールラッパー ===== */
+        #card-scale-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: none;
+            margin-bottom: 20px;
+        }
+
+        /* ===== メインプレビューカード本体 ===== */
+        #card-detail-container {
+            width: 210mm;
+            height: 297mm;
+            background: #fff;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            transform-origin: top left;
+            flex-shrink: 0;
+        }
+
+        #card-detail { background: white; }
+        
+        .student-item { padding: 12px 15px; border-bottom: 1px solid #eed; cursor: pointer; border-radius: 6px; transition: background 0.2s; margin-bottom: 5px; }
+        .student-item.active { background: #e7f3ff; color: #1877f2; font-weight: bold; }
+        
+        .panel-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #e4e6eb; padding-bottom: 10px; }
+        .template-selector { display: flex; align-items: center; gap: 10px; }
+        .template-selector select { padding: 8px 12px; border: 1px solid #ccd0d5; border-radius: 6px; background: white; font-size: 16px; font-weight: bold; }
+        .template-selector-zone { margin-top: 16px; padding-top: 16px; border-top: 1px dashed #ccd0d5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .template-selector-zone label { white-space: nowrap; }
+
+        /* ===== サムネールギャラリー（ラベルなし・コンパクト版） ===== */
+        .thumbnail-gallery { display: flex; gap: 12px; margin-top: 10px; overflow-x: auto; padding-bottom: 5px; align-items: flex-start; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+
+        /* ラベル削除後: 高さを縮小し、純粋なミニチュアカードのみ表示 */
+        .thumb-item {
+            position: relative;
+            overflow: hidden;
+            width: 72px;
+            min-width: 72px;
+            height: 102px;
+            border: 2px solid #ccd0d5;
+            border-radius: 12px;
+            padding: 0;
+            background: white;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+            flex-shrink: 0;
+            /* button要素化に伴うデフォルトスタイルのリセット */
+            appearance: none;
+            -webkit-appearance: none;
+            font: inherit;
+            color: inherit;
+            display: block;
+        }
+        .thumb-item.active { border-color: #1877f2; background: #e7f3ff; }
+
+        .thumb-item .thumbnail-preview-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;   /* ラベルがないので全高を使う */
+            overflow: hidden;
+            border-radius: 10px;
+        }
+
+        .thumb-item .thumbnail-preview {
+            width: 210mm;
+            height: 297mm;
+            transform: scale(0.12);
+            transform-origin: top left;
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        /* .thumb-label は HTML から削除するが、万一残っていても非表示にする */
+        .thumb-item .thumb-label {
+            display: none !important;
+        }
+        
+        .btn { background: #1877f2; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
+        .btn-secondary { background: #42b883; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
+        .button-row { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; margin-bottom: 15px; width: 100%; }
+        
+        .no-data-placeholder { color: #8a8d91; font-size: 16px; text-align: center; padding: 100px 0; }
+
+        /* PDF生成中オーバーレイ */
+        #pdf-generating-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.55);
+            z-index: 99999;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+        }
+        #pdf-generating-overlay.active {
+            display: flex;
+        }
+        #pdf-generating-overlay .pdf-spinner {
+            width: 52px; height: 52px;
+            border: 6px solid rgba(255,255,255,0.3);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        #pdf-generating-overlay .pdf-label {
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .app-fullscreen-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 9999;
+            background: rgba(0, 0, 0, 0.75);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .app-fullscreen-modal .app-modal-content {
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            background: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.35);
+            position: relative;
+            padding: 0;
+        }
+
+        .app-fullscreen-modal .app-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 2;
+            background: rgba(0,0,0,0.7);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .app-fullscreen-modal .app-modal-wrapper {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .app-fullscreen-modal .app-modal-wrapper > div {
+            transform-origin: center center;
+        }
+
+        .modal-open {
+            overflow: hidden !important;
+        }
+
+        /* ==========================================================================
+           グリッド一覧モード
+           ========================================================================== */
+        .view-mode-toggle {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .view-mode-toggle .toggle-btn {
+            padding: 8px 18px;
+            border: 2px solid #1877f2;
+            border-radius: 20px;
+            background: white;
+            color: #1877f2;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .view-mode-toggle .toggle-btn.active {
+            background: #1877f2;
+            color: white;
+        }
+
+        #grid-view {
+            display: none;
+            width: 100%;
+        }
+
+        .student-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+            gap: 16px;
+            padding: 4px;
+        }
+
+        @media (max-width: 900px) {
+            .student-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 12px;
+            }
+        }
+
+        @media (max-width: 540px) {
+            .student-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+        }
+
+        .student-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: white;
+            border: 2px solid #e4e6eb;
+            border-radius: 14px;
+            padding: 16px 10px 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            text-align: center;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+
+        .student-card.active {
+            border-color: #1877f2;
+            background: #e7f3ff;
+            box-shadow: 0 4px 16px rgba(24,119,242,0.25);
+        }
+
+        .student-card .card-photo,
+        .student-card .card-photo-placeholder {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 3px solid #e4e6eb;
+            margin-bottom: 10px;
+            transition: border-color 0.2s;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        .student-card .card-photo {
+            object-fit: cover;
+            object-position: center top;
+            background: #f0f2f5;
+            display: block;
+        }
+
+        .student-card .card-photo-placeholder {
+            background: linear-gradient(135deg, #ccd0d5, #e4e6eb);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            font-size: 36px;
+        }
+
+        .student-card.active .card-photo,
+        .student-card.active .card-photo-placeholder {
+            border-color: #1877f2;
+        }
+
+        /*
+         * iPad等タッチ端末の不具合対策:
+         * :hover がタップ後も残ると、2回目のタップが「hover解除」だけになり click が発火しない。
+         * マウス操作できる端末だけ hover スタイルを適用する。
+         */
+        @media (hover: hover) and (pointer: fine) {
+            .student-item:hover { background: #f0f2f5; }
+            .thumb-item:hover { border-color: #1877f2; transform: translateY(-1px); }
+            .btn:hover { background: #166fe5; }
+            .btn-secondary:hover { background: #369a6e; }
+            .view-mode-toggle .toggle-btn:hover:not(.active) { background: #e7f3ff; }
+            .student-card:hover {
+                border-color: #1877f2;
+                box-shadow: 0 4px 16px rgba(24,119,242,0.18);
+                transform: translateY(-2px);
+            }
+            .student-card:hover .card-photo,
+            .student-card:hover .card-photo-placeholder {
+                border-color: #1877f2;
+            }
+        }
+
+        .student-card .card-name {
+            font-size: clamp(12px, 1.8vw, 16px);
+            font-weight: bold;
+            color: #1a1a1a;
+            line-height: 1.4;
+            margin-bottom: 4px;
+            word-break: keep-all;
+            overflow-wrap: break-word;
+            width: 100%;
+        }
+
+        .student-card .card-nickname {
+            font-size: clamp(10px, 1.4vw, 13px);
+            color: #65676b;
+            line-height: 1.3;
+            word-break: keep-all;
+            overflow-wrap: break-word;
+            width: 100%;
+        }
+
+        .student-card.active .card-name {
+            color: #1877f2;
+        }
+
+        /* ==========================================================================
+           @page / @media print
+           PCブラウザからの window.print() 用に完全復活
+           ========================================================================== */
+        @page {
+            size: A4 portrait;
+            margin: 0mm;
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #card-detail, #card-detail * { visibility: visible; }
+            html, body {
+                width: 210mm !important; height: 297mm !important;
+                max-width: 210mm !important; max-height: 297mm !important;
+                margin: 0 !important; padding: 0 !important;
+                overflow: hidden !important; background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                box-sizing: border-box !important;
+            }
+            .container, .main-layout, .card-panel,
+            #list-detail-view, #card-scale-wrapper, #card-detail-container {
+                margin: 0 !important; padding: 0 !important;
+                border: none !important; box-shadow: none !important;
+                background: transparent !important; display: block !important;
+                width: 210mm !important; height: 297mm !important;
+                max-width: 210mm !important; max-height: 297mm !important;
+                overflow: hidden !important; transform: none !important;
+                transform-origin: unset !important; box-sizing: border-box !important;
+            }
+            h2, .search-box, .list-panel, .panel-header,
+            .button-row, .view-mode-toggle, #grid-view,
+            .template-selector-zone { display: none !important; }
+            #card-detail {
+                position: fixed !important; top: 0 !important; left: 0 !important;
+                width: 210mm !important; height: 297mm !important;
+                max-width: 210mm !important; max-height: 297mm !important;
+                margin: 0 !important; padding: 0 !important;
+                border: none !important; box-shadow: none !important;
+                overflow: hidden !important; box-sizing: border-box !important;
+            }
+            .template-pattern-01, .template-pattern-02,
+            .template-pattern-03, .template-pattern-04 {
+                position: absolute !important; top: 0 !important; left: 0 !important;
+                width: 210mm !important; height: 297mm !important;
+                max-width: 210mm !important; max-height: 297mm !important;
+                margin: 0 !important; padding: 0 !important;
+                overflow: hidden !important;
+                page-break-inside: avoid !important; page-break-after: avoid !important;
+                break-inside: avoid !important; break-after: avoid !important;
+                box-sizing: border-box !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- PDF生成中オーバーレイ -->
+<div id="pdf-generating-overlay">
+    <div class="pdf-spinner"></div>
+    <div class="pdf-label">PDFを生成中です…</div>
+</div>
+
+<div class="container">
+    <h2>folio. <small style="font-size: 0.5em; color: #666;">Profile Search</small></h2>
+    
+    <div class="search-box">
+        <div class="file-input-row">
+            <label><strong>1. Excelファイル（.xlsx）を選択：</strong></label>
+            <input type="file" id="excel-file" accept=".xlsx, .xls">
+            <span id="excel-file-status" class="file-input-status"></span>
+        </div>
+        <div class="file-input-row">
+            <label for="photo-folder-input"><strong>写真フォルダ読み込み：</strong></label>
+            <!-- webkitdirectory: フォルダ単位で画像を一括選択（PWA・ローカル運用向け） -->
+            <input type="file" id="photo-folder-input" webkitdirectory directory multiple accept="image/*">
+            <span id="photo-folder-status" class="file-input-status"></span>
+        </div>
+    </div>
+
+    <div class="search-box" id="search-controls" style="display:none;">
+        <div>
+            <label><strong>2. 絞り込み検索：</strong></label>
+            <input type="text" id="search-keyword" placeholder="キーワード（氏名、趣味、資格など）" style="width: 250px;">
+            <select id="filter-gender">
+                <option value="">性別（全て）</option>
+                <option value="男">男</option>
+                <option value="女">女</option>
+            </select>
+            <select id="filter-hometown">
+                <option value="">出身地（全て）</option>
+            </select>
+            <input type="text" id="filter-age" placeholder="年齢" style="width: 100px;">
+            <select id="filter-jlpt" style="margin: 5px;">
+                <option value="">JLPT（全て）</option>
+                <option value="N1">N1</option>
+                <option value="N2">N2</option>
+                <option value="N3">N3</option>
+                <option value="N4">N4</option>
+                <option value="N5">N5</option>
+            </select>
+            <select id="filter-data-status" style="margin: 5px;">
+                <option value="">データ状態（全て）</option>
+                <option value="no-message">メッセージ未入力</option>
+                <option value="no-photo">顔写真未登録</option>
+            </select>
+            <label style="margin: 5px 5px 5px 8px; white-space: nowrap; cursor: pointer;">
+                <input type="checkbox" id="filter-license-only" style="margin-right: 4px; vertical-align: middle;">
+                <span style="vertical-align: middle;">🔎 資格名のみから検索</span>
+            </label>
+        </div>
+        <div class="template-selector-zone">
+            <label style="font-weight: bold; color: #65676b;">デザインテンプレート:</label>
+            <select id="template-dropdown">
+                <option value="pattern-01">パターン 01 (A)</option>
+                <option value="pattern-02">パターン 02 (B)</option>
+                <option value="pattern-03">パターン 03 (C)</option>
+                <option value="pattern-04">パターン 04 (D)</option>
+            </select>
+            <div class="thumbnail-gallery">
+                <button type="button" class="thumb-item active" id="thumb-pattern-01" data-template="pattern-01"></button>
+                <button type="button" class="thumb-item" id="thumb-pattern-02" data-template="pattern-02"></button>
+                <button type="button" class="thumb-item" id="thumb-pattern-03" data-template="pattern-03"></button>
+                <button type="button" class="thumb-item" id="thumb-pattern-04" data-template="pattern-04"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ★ モード切替ボタン -->
+    <div class="view-mode-toggle" id="view-mode-toggle">
+        <span style="font-weight:bold; color:#65676b; font-size:14px;">表示モード：</span>
+        <button class="toggle-btn active" id="btn-list-mode" onclick="setViewMode('list')">📋 リスト＋詳細</button>
+        <button class="toggle-btn" id="btn-grid-mode" onclick="setViewMode('grid')">🖼️ グリッド一覧</button>
+    </div>
+
+    <!-- ★ リスト＋詳細モード -->
+    <div id="list-detail-view">
+        <div class="main-layout">
+            <div class="list-panel">
+                <div style="font-weight: bold; margin-bottom: 10px; color: #65676b;">学生リスト (<span id="match-count">0</span>名)</div>
+                <div id="student-list">
+                    <div class="no-data-placeholder" style="padding: 20px 0;">Excelファイルを読み込んでください</div>
+                </div>
+            </div>
+
+            <div class="card-panel" id="card-panel">
+                <div class="button-row" style="display: flex; gap: 10px; flex-wrap: nowrap; margin-bottom: 15px;">
+                    <button id="print-btn" class="btn" style="display: none;">(PC) A4印刷 / PDF出力</button>
+                    <button id="pdf-download-btn" class="btn" style="display: none; background: #2ecc71;">(iPad) PDF保存</button>
+                    <button id="fullscreen-btn" class="btn" style="display: none; background: #65676b;">全画面表示</button>
+                </div>
+                <div id="card-scale-wrapper">
+                    <div id="card-detail-container">
+                        <div id="card-detail"></div>
+                    </div>
+                </div>
+                <div id="card-placeholder" class="no-data-placeholder">
+                    リストから学生を選択すると、ここにA4プロフィールカードがプレビューされます。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ★ グリッド一覧モード -->
+    <div id="grid-view">
+        <div style="font-weight: bold; margin-bottom: 12px; color: #65676b;">
+            学生一覧 (<span id="grid-match-count">0</span>名)　
+            <span style="font-size:12px; font-weight:normal;">カードをクリックすると詳細カードに切り替わります</span>
+        </div>
+        <div class="student-grid" id="student-grid"></div>
+    </div>
+</div>
+
+<div id="app-preview-modal" class="app-fullscreen-modal">
+    <div class="app-modal-content">
+        <button class="app-modal-close" onclick="closeFullscreen()">閉じる</button>
+        <div id="app-modal-target" class="app-modal-wrapper"></div>
+    </div>
+</div>
+
+<script>
+let allStudents = [];
+let schoolInfo = {}; 
+let currentSelectedIndex = null;
+let currentTemplate = 'pattern-01';
+let excelHeaders = [];
+let currentViewMode = 'list';
+let currentFilteredStudents = [];
+
+// ローカル写真フォルダ（PWAモード）用の状態
+// ユーザーがフォルダを選ぶまで false のまま → 従来どおり photos/ 相対パスを使う
+let isLocalPhotoMode = false;
+let localPhotoMap = {};       // キー: ファイル名（小文字） → Blob URL
+let localPhotoBlobUrls = [];  // メモリ解放（revoke）用
+
+// ── IndexedDB: 前回読み込んだ Excel / 写真を端末内に保存して次回自動復元 ──
+const IDB_NAME = 'folio-app-db';
+const IDB_VERSION = 1;
+const IDB_STORE_EXCEL = 'excel';
+const IDB_STORE_PHOTOS = 'photos';
+const IDB_EXCEL_KEY = 'current';
+
+function openAppDatabase() {
+    return new Promise(function (resolve, reject) {
+        if (!window.indexedDB) {
+            reject(new Error('IndexedDB が利用できません'));
+            return;
+        }
+
+        const request = indexedDB.open(IDB_NAME, IDB_VERSION);
+
+        request.onerror = function () {
+            reject(request.error);
+        };
+
+        request.onsuccess = function () {
+            resolve(request.result);
+        };
+
+        request.onupgradeneeded = function (event) {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE_EXCEL)) {
+                db.createObjectStore(IDB_STORE_EXCEL);
+            }
+            if (!db.objectStoreNames.contains(IDB_STORE_PHOTOS)) {
+                db.createObjectStore(IDB_STORE_PHOTOS, { keyPath: 'id' });
+            }
+        };
+    });
+}
+
+function saveExcelToIndexedDB(arrayBuffer, fileName) {
+    return openAppDatabase().then(function (db) {
+        return new Promise(function (resolve, reject) {
+            const tx = db.transaction([IDB_STORE_EXCEL], 'readwrite');
+            const store = tx.objectStore(IDB_STORE_EXCEL);
+            store.put({
+                fileName: fileName,
+                data: arrayBuffer,
+                savedAt: Date.now()
+            }, IDB_EXCEL_KEY);
+
+            tx.oncomplete = function () {
+                resolve();
+            };
+            tx.onerror = function () {
+                reject(tx.error);
+            };
+        });
+    });
+}
+
+function loadExcelFromIndexedDB() {
+    return openAppDatabase().then(function (db) {
+        return new Promise(function (resolve, reject) {
+            const tx = db.transaction([IDB_STORE_EXCEL], 'readonly');
+            const request = tx.objectStore(IDB_STORE_EXCEL).get(IDB_EXCEL_KEY);
+
+            request.onsuccess = function () {
+                resolve(request.result || null);
+            };
+            request.onerror = function () {
+                reject(request.error);
+            };
+        });
+    });
+}
+
+function savePhotosToIndexedDB(fileList) {
+    return openAppDatabase().then(function (db) {
+        return new Promise(function (resolve, reject) {
+            const tx = db.transaction([IDB_STORE_PHOTOS], 'readwrite');
+            const store = tx.objectStore(IDB_STORE_PHOTOS);
+            const files = Array.from(fileList).filter(isImageFile);
+
+            store.clear();
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                store.put({
+                    id: normalizePhotoKey(file.name),
+                    fileName: file.name,
+                    blob: file,
+                    mimeType: file.type || 'image/jpeg'
+                });
+            }
+
+            tx.oncomplete = function () {
+                resolve(files.length);
+            };
+            tx.onerror = function () {
+                reject(tx.error);
+            };
+        });
+    });
+}
+
+function loadPhotosFromIndexedDB() {
+    return openAppDatabase().then(function (db) {
+        return new Promise(function (resolve, reject) {
+            const tx = db.transaction([IDB_STORE_PHOTOS], 'readonly');
+            const request = tx.objectStore(IDB_STORE_PHOTOS).getAll();
+
+            request.onsuccess = function () {
+                resolve(request.result || []);
+            };
+            request.onerror = function () {
+                reject(request.error);
+            };
+        });
+    });
+}
+
+function setExcelFileStatus(message, isError) {
+    const statusEl = document.getElementById('excel-file-status');
+    if (!statusEl) {
+        return;
+    }
+    statusEl.textContent = message;
+    statusEl.style.color = isError ? '#e74c3c' : '#42b883';
+}
+
+function setPhotoFolderStatus(message, isError) {
+    const statusEl = document.getElementById('photo-folder-status');
+    if (!statusEl) {
+        return;
+    }
+    statusEl.textContent = message;
+    statusEl.style.color = isError ? '#e74c3c' : '#42b883';
+}
+
+// 以前に作った Blob URL を破棄し、マップを空にする
+function revokeLocalPhotoUrls() {
+    localPhotoBlobUrls.forEach(function(url) {
+        URL.revokeObjectURL(url);
+    });
+    localPhotoBlobUrls = [];
+    localPhotoMap = {};
+    isLocalPhotoMode = false;
+}
+
+// 画像ファイルかどうかを判定する
+function isImageFile(file) {
+    if (file.type && file.type.indexOf('image/') === 0) {
+        return true;
+    }
+    return /\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name);
+}
+
+// 拡張子を除いたファイル名を返す（例: 2601001_face.jpg → 2601001_face）
+function getFileBaseName(fileName) {
+    const lastDot = fileName.lastIndexOf('.');
+    if (lastDot <= 0) {
+        return fileName;
+    }
+    return fileName.substring(0, lastDot);
+}
+
+// 照合用に文字列を正規化する（前後空白除去・小文字化）
+function normalizePhotoKey(value) {
+    return String(value || '').trim().toLowerCase();
+}
+
+// 1枚分の画像を localPhotoMap に登録する（File または Blob どちらも可）
+function registerPhotoInMap(blob, fileName, map) {
+    const blobUrl = URL.createObjectURL(blob);
+    localPhotoBlobUrls.push(blobUrl);
+
+    const fullName = normalizePhotoKey(fileName);
+    map[fullName] = blobUrl;
+
+    const baseName = normalizePhotoKey(getFileBaseName(fileName));
+    if (baseName && map[baseName] === undefined) {
+        map[baseName] = blobUrl;
+    }
+}
+
+// 選択フォルダ内の画像から Blob URL マップを構築する
+function buildLocalPhotoMapFromFiles(fileList) {
+    revokeLocalPhotoUrls();
+
+    const map = {};
+    const files = Array.from(fileList).filter(isImageFile);
+
+    for (let i = 0; i < files.length; i++) {
+        registerPhotoInMap(files[i], files[i].name, map);
+    }
+
+    if (files.length > 0) {
+        localPhotoMap = map;
+        isLocalPhotoMode = true;
+    }
+
+    return files.length;
+}
+
+// IndexedDB から復元した写真レコードから Blob URL マップを構築する
+function buildLocalPhotoMapFromStoredRecords(records) {
+    revokeLocalPhotoUrls();
+
+    const map = {};
+    let count = 0;
+
+    for (let i = 0; i < records.length; i++) {
+        const record = records[i];
+        if (!record.blob || !record.fileName) {
+            continue;
+        }
+        registerPhotoInMap(record.blob, record.fileName, map);
+        count = count + 1;
+    }
+
+    if (count > 0) {
+        localPhotoMap = map;
+        isLocalPhotoMode = true;
+    }
+
+    return count;
+}
+
+// 写真読み込み後の共通処理（一覧・プレビューの再描画）
+function refreshAfterPhotoLoad() {
+    allStudents.forEach(function (student) {
+        delete student.isPhysicalPhotoMissing;
+    });
+
+    if (allStudents.length > 0) {
+        renderStudentGrid(currentFilteredStudents);
+        if (currentSelectedIndex !== null) {
+            generateCardPreview();
+        }
+        if (document.getElementById('filter-data-status').value === 'no-photo') {
+            filterStudents();
+        }
+    }
+}
+
+// Excel 行から「写真ファイル名」相当の値を取得する（顔写真列を優先）
+function getStudentPhotoFileName(student) {
+    const photoFileName = String(student["顔写真"] || '').trim();
+    if (photoFileName !== '' && photoFileName !== 'undefined' && photoFileName !== 'null' && photoFileName !== 'ー') {
+        return photoFileName;
+    }
+
+    const altFileName = String(student["写真ファイル名"] || '').trim();
+    if (altFileName !== '' && altFileName !== 'ー') {
+        return altFileName;
+    }
+
+    return '';
+}
+
+// ローカルフォルダ内から、ファイル名で Blob URL を探す（汎用）
+function findLocalPhotoUrlByFileName(fileName) {
+    if (!isLocalPhotoMode || !fileName) {
+        return null;
+    }
+
+    const fullKey = normalizePhotoKey(fileName);
+    if (localPhotoMap[fullKey]) {
+        return localPhotoMap[fullKey];
+    }
+
+    const pathParts = fileName.split(/[/\\]/);
+    const nameOnly = normalizePhotoKey(pathParts[pathParts.length - 1]);
+    if (localPhotoMap[nameOnly]) {
+        return localPhotoMap[nameOnly];
+    }
+
+    const baseOnly = normalizePhotoKey(getFileBaseName(nameOnly));
+    if (localPhotoMap[baseOnly]) {
+        return localPhotoMap[baseOnly];
+    }
+
+    return null;
+}
+
+// 学籍番号 / 学生番号を取得する
+function getStudentIdNumber(student) {
+    return String(student["学籍番号"] || student["学生番号"] || '').trim();
+}
+
+// テンプレート右下の学校プレビュー写真（Excel列とは無関係の固定4枚）
+const SCHOOL_PREVIEW_PHOTO_FILES = [
+    'school-preview1.jpg',
+    'school-preview2.jpg',
+    'school-preview3.jpg',
+    'school-preview4.jpg'
+];
+
+const SCHOOL_PREVIEW_PHOTO_ALTS = [
+    '学校の様子',
+    '授業風景',
+    '日本文化体験',
+    '校外活動'
+];
+
+// 学校プレビュー用の固定ファイル名かどうか（顔写真の学籍番号推測から除外する）
+function isSchoolPreviewPhotoFileName(fileName) {
+    const baseName = normalizePhotoKey(getFileBaseName(fileName));
+    for (let i = 0; i < SCHOOL_PREVIEW_PHOTO_FILES.length; i++) {
+        if (baseName === normalizePhotoKey(SCHOOL_PREVIEW_PHOTO_FILES[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 学校プレビュー写真の src を返す（固定ファイル名のみ。Excel列は使わない）
+function getSchoolPreviewPhotoSrc(fileName) {
+    if (isLocalPhotoMode) {
+        const localUrl = findLocalPhotoUrlByFileName(fileName);
+        if (localUrl) {
+            return localUrl;
+        }
+    }
+    return 'photos/' + fileName;
+}
+
+// 各テンプレート右下の学校写真4枚分 HTML を生成する
+function buildSchoolPhotoGridHtml(gridWrapperClassName) {
+    let itemsHtml = '';
+    for (let i = 0; i < SCHOOL_PREVIEW_PHOTO_FILES.length; i++) {
+        const fileName = SCHOOL_PREVIEW_PHOTO_FILES[i];
+        const altText = SCHOOL_PREVIEW_PHOTO_ALTS[i];
+        const src = getSchoolPreviewPhotoSrc(fileName);
+        itemsHtml += '<div class="photo-frame-school"><img src="' + src + '" alt="' + altText + '"></div>';
+    }
+    return (
+        '<div class="manga-box box-school-photo">' +
+        '<div class="' + gridWrapperClassName + '">' +
+        itemsHtml +
+        '</div></div>'
+    );
+}
+
+// ローカルフォルダ内から、顔写真の Blob URL を探す
+function findLocalFacePhotoUrlForStudent(student) {
+    const fileName = getStudentPhotoFileName(student);
+    let url = findLocalPhotoUrlByFileName(fileName);
+    if (url) {
+        return url;
+    }
+
+    const studentId = getStudentIdNumber(student);
+    if (studentId === '') {
+        return null;
+    }
+
+    const numKey = normalizePhotoKey(studentId);
+    const mapKeys = Object.keys(localPhotoMap);
+
+    // _face を含むファイル名を優先（例: 2601001_face.jpg）
+    for (let i = 0; i < mapKeys.length; i++) {
+        const key = mapKeys[i];
+        if (isSchoolPreviewPhotoFileName(key)) {
+            continue;
+        }
+        if (key.indexOf(numKey + '_face') === 0) {
+            return localPhotoMap[key];
+        }
+    }
+
+    // スナップ写真（_snap）と学校プレビュー（school-preview）以外で学籍番号が先頭一致するファイル
+    for (let i = 0; i < mapKeys.length; i++) {
+        const key = mapKeys[i];
+        if (key.indexOf('.') === -1) {
+            continue;
+        }
+        if (isSchoolPreviewPhotoFileName(key)) {
+            continue;
+        }
+        if (key.indexOf(numKey + '_snap') === 0) {
+            continue;
+        }
+        if (key.indexOf(numKey + '_') === 0 || key.indexOf(numKey + '.') === 0) {
+            return localPhotoMap[key];
+        }
+    }
+
+    return null;
+}
+
+// 後方互換のエイリアス（顔写真専用）
+function findLocalPhotoUrlForStudent(student) {
+    return findLocalFacePhotoUrlForStudent(student);
+}
+
+// スナップ写真（Excel「スナップ写真」列）の src を返す
+// ファイル名の完全一致のみ。複数枚分割や学籍番号推測は行わない
+function getSnapPhotoSrc(student) {
+    const fileName = String(student["スナップ写真"] || '').trim();
+    if (fileName === '' || fileName === 'undefined' || fileName === 'null' || fileName === 'ー') {
+        return null;
+    }
+
+    if (isLocalPhotoMode) {
+        return findLocalPhotoUrlByFileName(fileName);
+    }
+
+    return 'photos/' + fileName;
+}
+
+// 顔写真の表示用 src を返す（ローカル優先 → 相対パス → デフォルト）
+function getFacePhotoSrc(student) {
+    const localUrl = findLocalPhotoUrlForStudent(student);
+    if (localUrl) {
+        return localUrl;
+    }
+
+    const fileName = getStudentPhotoFileName(student);
+    if (fileName) {
+        return 'photos/' + fileName;
+    }
+
+    return 'photos/default-face.jpg';
+}
+
+// グリッド表示・フィルター用：この学生に表示できる写真があるか
+function shouldShowStudentPhoto(student) {
+    if (isLocalPhotoMode && findLocalPhotoUrlForStudent(student)) {
+        return true;
+    }
+    return getStudentPhotoFileName(student) !== '';
+}
+
+// 顔写真未登録フィルター用：写真が欠けているか
+function isStudentPhotoMissing(student) {
+    if (isLocalPhotoMode) {
+        return findLocalPhotoUrlForStudent(student) === null;
+    }
+
+    const photoVal = String(student["顔写真"] || '').trim();
+    const altPhotoVal = String(student["写真ファイル名"] || '').trim();
+    const isExcelEmpty =
+        (photoVal === '' || photoVal === 'undefined' || photoVal === 'null' || photoVal === 'ー') &&
+        (altPhotoVal === '' || altPhotoVal === 'ー');
+
+    if (isExcelEmpty) {
+        return true;
+    }
+    if (student.isPhysicalPhotoMissing === true) {
+        return true;
+    }
+    return false;
+}
+
+// ダミーデータ（サムネール表示用）
+const dummyStudent = {
+    "氏名": "山田太郎",
+    "呼称": "たろう",
+    "出身地": "東京都",
+    "性別": "男",
+    "年齢": "22",
+    "生年月日": "2001/04/15",
+    "趣味": "プログラミング・映画鑑賞",
+    "趣味・特技": "プログラミング・映画鑑賞",
+    "特技": "C++・Web開発",
+    "好きなもの": "カレー・寿司",
+    "好きなこと・もの": "カレー・寿司",
+    "顔写真": "",
+    "メッセージ": "日本で良い仕事を探しています。よろしくお願いします！",
+    "目標・将来の夢": "介護の仕事で日本の高齢者の方を支えたいです。",
+    "資格（日本語）": "JLPT N3",
+    "資格（その他）": "特定技能1号"
+};
+
+const dummySchoolInfo = {
+    "機関名": "日本語学校",
+    "TEL": "03-1234-5678",
+    "Email": "info@example.com",
+    "住所": "東京都渋谷区",
+    "URL": "https://example.com",
+    "概要": "日本語総合コース"
+};
+
+const dummyExcelHeaders = ["氏名", "呼称", "出身地", "性別", "年齢", "生年月日", "趣味", "特技", "資格（日本語）", "資格（その他）", "", "", "", "", "", "", "", "", "", "顔写真"];
+
+function formatBirthDate(studentObj) {
+    if (!studentObj) return "ー";
+
+    if (studentObj["生年月日_raw_serial"] !== undefined) {
+        const serial = parseFloat(studentObj["生年月日_raw_serial"]);
+        if (!isNaN(serial)) {
+            const utc_days = serial - 25569;
+            const utc_value = utc_days * 86400;
+            const date_info = new Date(utc_value * 1000);
+            date_info.setHours(date_info.getHours() + 9);
+            return `${date_info.getFullYear()}/${date_info.getMonth() + 1}/${date_info.getDate()}`;
+        }
+    }
+
+    let dateInput = studentObj["生年月日"];
+    if (!dateInput && dateInput !== 0) return "ー";
+
+    if (dateInput instanceof Date && !isNaN(dateInput)) {
+        return `${dateInput.getFullYear()}/${dateInput.getMonth() + 1}/${dateInput.getDate()}`;
+    }
+
+    if (typeof dateInput === "number" && !isNaN(dateInput)) {
+        const utc_days = dateInput - 25569;
+        const utc_value = utc_days * 86400;
+        const date_info = new Date(utc_value * 1000);
+        date_info.setHours(date_info.getHours() + 9);
+        return `${date_info.getFullYear()}/${date_info.getMonth() + 1}/${date_info.getDate()}`;
+    }
+
+    const dateStr = String(dateInput).trim();
+    if (dateStr === "" || dateStr === "ー") return "ー";
+
+    const matches = dateStr.match(/\d+/g);
+    if (!matches || matches.length < 3) return dateStr;
+
+    let year = matches[0];
+    let month = parseInt(matches[1], 10);
+    let day = parseInt(matches[2], 10);
+
+    if (matches[2].length === 4 || (parseInt(matches[0], 10) <= 12 && parseInt(matches[2], 10) >= 70)) {
+        year = matches[2];
+        month = parseInt(matches[0], 10);
+        day = parseInt(matches[1], 10);
+    }
+
+    if (String(year).length === 2) {
+        const yNum = parseInt(year, 10);
+        year = yNum > 30 ? "19" + year : "20" + year;
+    }
+
+    return `${parseInt(year, 10)}/${month}/${day}`;
+}
+
+function buildCardHTML(template, student, sInfo, headers) {
+    const license1_title = (headers && headers[8]) ? headers[8] : "資格（日本語）";
+    const license1_value = student[license1_title] || "特になし";
+    const license2_title = (headers && headers[9]) ? headers[9] : "資格（その他）";
+    const license2_value = student[license2_title] || "特になし";
+
+    const facePhotoSrc = getFacePhotoSrc(student);
+    const snapPhotoSrc = getSnapPhotoSrc(student);
+    const formattedBirthDate = formatBirthDate(student);
+
+    const sName    = (sInfo && sInfo["機関名"])   || "";
+    const sTel     = (sInfo && sInfo["TEL"])      || "";
+    const sEmail   = (sInfo && sInfo["Email"])    || "";
+    const sAddress = (sInfo && sInfo["住所"])     || "";
+    const sUrl     = (sInfo && sInfo["URL"])      || "";
+    const sCourse  = (sInfo && sInfo["概要"]) || "";
+
+    let html = '';
+
+    switch (template) {
+        case 'pattern-01':
+            html = `
+                <div class="template-pattern-01 template-pattern-a">
+                    <div class="right-background-accent"></div>
+                    <div class="photo-clip-mask"></div>
+
+                    <div class="manga-box box-photo">
+                        <div class="name-area">
+                            <div class="name-text">${student["氏名"] || "ー"}</div>
+                            <div class="nickname-text">${student["呼称"] || ""}</div>
+                        </div>
+                        <div class="photo-frame-face">
+                            <img src="${facePhotoSrc}" alt="顔写真">
+                        </div>
+                    </div>
+
+                    <div class="manga-box box-info" style="display: none;">
+                        <table class="info-table">
+                            <tr><th>生年月日</th></tr><tr><td>${formattedBirthDate}</td></tr>
+                            <tr><th>性別</th></tr><tr><td>${student["性別"] || "ー"}</td></tr>
+                            <tr><th>年齢</th></tr><tr><td>${student["年齢"] || "ー"} 歳</td></tr>
+                        </table>
+                    </div>
+
+                    <div class="manga-box box-like">
+                        <div class="box-badge">プロフィール</div>
+                        <ul class="list-content">
+                            <li><strong>生年月日：</strong>${formattedBirthDate}</li>
+                            <li><strong>出身地：</strong>${student["出身地"] || "ー"}</li>
+                            <li><strong>趣味・特技：</strong>${student["趣味・特技"] || student["趣味"] || "ー"}</li>
+                            <li><strong>好きなこと・もの：</strong>${student["好きなこと・もの"] || student["好きなもの"] || "ー"}</li>
+                        </ul>
+                        ${snapPhotoSrc ? `
+                            <div class="manga-box box-snap-photo" style="margin-top: 10px; border: 2px solid #222; border-radius: 8px; overflow: hidden; height: 140px; background: #fff;">
+                                <img src="${snapPhotoSrc}" alt="スナップ写真" style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="manga-box box-licenses">
+                        <div class="license-badge">取得資格</div>
+                        <div class="license-title">${license1_title}</div>
+                        <div class="license-text">${license1_value}</div>
+                        <div class="license-title">${license2_title}</div>
+                        <div class="license-text">${license2_value}</div>
+                    </div>
+
+                    <div class="manga-box box-message">
+                        <div class="message-badge">メッセージ</div>
+                        <div class="message-text">${student["メッセージ"] || "よろしくお願いします！"}</div>
+                    </div>
+
+                    <div class="manga-box box-contact">
+                        <div class="contact-title">${sName}</div>
+                        <ul class="contact-content">
+                            <li class="c-course">${sCourse}</li>
+                            <li class="c-tel">${sTel}</li>
+                            <li class="c-email">${sEmail}</li>
+                            <li class="c-address">${sAddress}</li>
+                            <li class="c-url">${sUrl}</li>
+                        </ul>
+                    </div>
+
+                    ${buildSchoolPhotoGridHtml('photo-grid')}
+                </div>
+            `;
+            break;
+
+        case 'pattern-02':
+            html = `
+                <div class="template-pattern-02">
+                    <div class="manga-bg-dots"></div>
+                    <div class="manga-bg-stripe"></div>
+
+                    <div class="manga-box box-photo">
+                        <div class="photo-frame-face">
+                            <img src="${facePhotoSrc}" alt="顔写真">
+                        </div>
+                        <div class="name-area">
+                            <div class="name-text">${student["氏名"] || "ー"}</div>
+                            <div class="nickname-text">${student["呼称"] || ""}</div>
+                        </div>
+                    </div>
+
+                    <div class="manga-box box-info">
+                        <table class="info-table">
+                            <tr><th>生年月日</th><td>${formattedBirthDate}</td></tr>
+                            <tr><th>性別</th><td>${student["性別"] || "ー"}</td></tr>
+                            <tr><th>年齢</th><td>${student["年齢"] || "ー"} 歳</td></tr>
+                        </table>
+                    </div>
+
+                    <div class="manga-box box-like">
+                        <div class="box-badge">プロフィール</div>
+                        <ul class="list-content">
+                            <li><strong>出身地：</strong>${student["出身地"] || "ー"}</li>
+                            <li><strong>趣味・特技：</strong>${student["趣味・特技"] || student["趣味"] || "ー"}</li>
+                            <li><strong>好きなこと・もの：</strong>${student["好きなこと・もの"] || student["好きなもの"] || "ー"}</li>
+                        </ul>
+                        ${snapPhotoSrc ? `
+                            <div class="manga-box box-snap-photo" style="margin-top: 10px; border: 2px solid #222; border-radius: 8px; overflow: hidden; height: 140px; background: #fff;">
+                                <img src="${snapPhotoSrc}" alt="スナップ写真" style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="manga-box box-licenses">
+                        <div class="license-badge">取得資格</div>
+                        <div class="license-title">${license1_title}</div>
+                        <div class="license-text">${license1_value}</div>
+                        <div class="license-title">${license2_title}</div>
+                        <div class="license-text">${license2_value}</div>
+                    </div>
+
+                    <div class="manga-box box-message">
+                        <div class="message-badge">メッセージ</div>
+                        <div class="message-text">${student["メッセージ"] || "よろしくお願いします！"}</div>
+                    </div>
+
+                    <div class="manga-box box-contact">
+                        <div class="contact-title">${sName}</div>
+                        <ul class="contact-content">
+                            <!-- パターン02は枠が狭いため、概要は表示しない -->
+                            <li><strong>TEL：</strong>${sTel}</li>
+                            <li><strong>Email：</strong>${sEmail}</li>
+                            <li><strong>住所：</strong>${sAddress}</li>
+                            <li><strong>URL：</strong>${sUrl}</li>
+                        </ul>
+                    </div>
+
+                    ${buildSchoolPhotoGridHtml('photo-grid')}
+                </div>
+            `;
+            break;
+
+        case 'pattern-03':
+            html = `
+                <div class="template-pattern-03">
+                    <div class="notebook-bg-pattern"></div>
+                    <div class="white-board-sheet"></div>
+                    
+                    <div class="top-profile-deco">❝ Profile ❞</div>
+
+                    <div class="manga-box box-photo">
+                        <div class="photo-frame-face">
+                            <img src="${facePhotoSrc}" alt="顔写真">
+                        </div>
+                        <div class="name-area">
+                            <div class="name-text">${student["氏名"] || "ー"}</div>
+                            <div class="nickname-text">${student["呼称"] || ""}</div>
+                        </div>
+                    </div>
+
+                    <div class="manga-box box-info">
+                        <table class="info-table">
+                            <tr>
+                                <th>生年月日</th><td>${formattedBirthDate}</td>
+                                <th>性別</th><td>${student["性別"] || "ー"}</td>
+                                <th>年齢</th><td>${student["年齢"] || "ー"} 歳</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="manga-box box-like">
+                        <div class="box-badge" style="display:none;">プロフィール</div>
+                        <ul class="list-content">
+                            <li><strong>出身地</strong><span class="val-text">${student["出身地"] || "ー"}</span></li>
+                            <li><strong>趣味・特技</strong><span class="val-text">${student["趣味・特技"] || student["趣味"] || "ー"}</span></li>
+                            <li><strong>好きなこと・もの</strong><span class="val-text">${student["好きなこと・もの"] || student["好きなもの"] || "ー"}</span></li>
+                        </ul>
+                        ${snapPhotoSrc ? `
+                            <div class="manga-box box-snap-photo" style="margin-top: 10px; border: 2px solid #222; border-radius: 8px; overflow: hidden; height: 140px; background: #fff;">
+                                <img src="${snapPhotoSrc}" alt="スナップ写真" style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="manga-box box-licenses">
+                        <div class="license-badge">取得資格</div>
+                        <div class="license-title">${license1_title}</div>
+                        <div class="license-text">${license1_value}</div>
+                        <div class="license-title">${license2_title}</div>
+                        <div class="license-text">${license2_value}</div>
+                    </div>
+
+                    <div class="manga-box box-message">
+                        <div class="message-badge">ひとこと</div>
+                        <div class="message-text">${student["メッセージ"] || "よろしくお願いします！"}</div>
+                    </div>
+
+                    <div class="manga-box box-contact">
+                        <div class="contact-title">${sName}</div>
+                        <ul class="contact-content">
+                            <li>${sCourse}</li>
+                            <li><strong>TEL：</strong>${sTel}</li>
+                            <li><strong>Email：</strong>${sEmail}</li>
+                            <li><strong>住所：</strong>${sAddress}</li>
+                            <li><strong>URL：</strong>${sUrl}</li>
+                        </ul>
+                    </div>
+
+                    ${buildSchoolPhotoGridHtml('photo-grid-wrapper')}
+                </div>
+            `;
+            break;
+
+        case 'pattern-04':
+            html = `
+                <div class="profile-card-wrapper template-pattern-04">
+                    <div class="manga-bg-dots"></div>
+                    <div class="manga-bg-stripe"></div>
+
+                    <div class="manga-box box-photo">
+                        <div class="photo-frame-face">
+                            <img src="${facePhotoSrc}" alt="顔写真">
+                        </div>
+                        <div class="name-area">
+                            <div class="name-text">${student["氏名"] || "ー"}</div>
+                            <div class="nickname-text">${student["呼称"] || ""}</div>
+                        </div>
+                    </div>
+
+                    <div class="manga-box box-info">
+                        <table class="info-table">
+                            <tr><th>生年月日</th><td>${formattedBirthDate}</td></tr>
+                            <tr><th>性別</th><td>${student["性別"] || "ー"}</td></tr>
+                            <tr><th>年齢</th><td>${student["年齢"] || "ー"} 歳</td></tr>
+                        </table>
+                    </div>
+
+                    <div class="manga-box box-like">
+                        <div class="box-badge">プロフィール</div>
+                        <ul class="list-content">
+                            <li><strong>出身地：</strong>${student["出身地"] || "ー"}</li>
+                            <li><strong>趣味・特技：</strong>${student["趣味・特技"] || student["趣味"] || "ー"}</li>
+                            <li><strong>好きなこと・もの：</strong>${student["好きなこと・もの"] || student["好きなもの"] || "ー"}</li>
+                        </ul>
+                        ${snapPhotoSrc ? `
+                            <div class="manga-box box-snap-photo" style="margin-top: 10px; border: 2px solid #222; border-radius: 8px; overflow: hidden; height: 140px; background: #fff;">
+                                <img src="${snapPhotoSrc}" alt="スナップ写真" style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="manga-box box-licenses">
+                        <div class="license-badge">取得資格</div>
+                        <div class="license-title">${license1_title}</div>
+                        <div class="license-text">${license1_value}</div>
+                        <div class="license-title">${license2_title}</div>
+                        <div class="license-text">${license2_value}</div>
+                    </div>
+
+                    <div class="manga-box box-dream">
+                        <div class="dream-badge">目標・将来の夢</div>
+                        <div class="dream-text">${student["目標・将来の夢"] || "ー"}</div>
+                    </div>
+
+                    <div class="manga-box box-message">
+                        <div class="message-badge">メッセージ</div>
+                        <div class="message-text">${student["メッセージ"] || "よろしくお願いします！"}</div>
+                    </div>
+
+                    <div class="manga-box box-contact">
+                        <div class="contact-title">${sName}</div>
+                        <ul class="contact-content">
+                            <!-- パターン04は枠が狭いため、概要は表示しない -->
+                            <li><strong>TEL：</strong>${sTel}</li>
+                            <li><strong>Email：</strong>${sEmail}</li>
+                            <li><strong>住所：</strong>${sAddress}</li>
+                            <li><strong>URL：</strong>${sUrl}</li>
+                        </ul>
+                    </div>
+
+                    ${buildSchoolPhotoGridHtml('photo-grid')}
+                </div>
+            `;
+            break;
+    }
+
+    return html;
+}
+
+function stripIds(html) {
+    return html.replace(/\s+id="[^"]*"/g, '');
+}
+
+// サムネール初期化処理
+function initializeThumbnails() {
+    const patterns = ['pattern-01', 'pattern-02', 'pattern-03', 'pattern-04'];
+    patterns.forEach(pattern => {
+        const thumbElement = document.getElementById(`thumb-${pattern}`);
+        if (!thumbElement) return;
+
+        const cardHTML = buildCardHTML(pattern, dummyStudent, dummySchoolInfo, dummyExcelHeaders);
+        const safeHTML = stripIds(cardHTML);
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'thumbnail-preview-wrapper';
+
+        const previewDiv = document.createElement('div');
+        previewDiv.className = 'thumbnail-preview';
+        previewDiv.innerHTML = safeHTML;
+
+        wrapper.appendChild(previewDiv);
+
+        thumbElement.innerHTML = '';
+        thumbElement.appendChild(wrapper);
+    });
+}
+
+// =========================================================================
+// メインプレビュー スケール計算
+// =========================================================================
+function updateMainPreviewScale() {
+    const wrapper = document.getElementById('card-scale-wrapper');
+    const container = document.getElementById('card-detail-container');
+    const panel = document.getElementById('card-panel');
+    if (!wrapper || !container || !panel) return;
+
+    if (wrapper.style.display === 'none') return;
+
+    const panelStyle = window.getComputedStyle(panel);
+    const panelPaddingH = parseFloat(panelStyle.paddingLeft) + parseFloat(panelStyle.paddingRight);
+    const panelPaddingV = parseFloat(panelStyle.paddingTop) + parseFloat(panelStyle.paddingBottom);
+    const availableWidth  = panel.clientWidth  - panelPaddingH;
+    const availableHeight = panel.clientHeight - panelPaddingV;
+
+    const buttonRow = panel.querySelector('.button-row');
+    const buttonRowHeight = buttonRow ? buttonRow.offsetHeight + 15 : 0;
+
+    const usableWidth  = availableWidth;
+    const usableHeight = availableHeight - buttonRowHeight;
+
+    const MM_TO_PX = 96 / 25.4;
+    const cardW = 210 * MM_TO_PX;
+    const cardH = 297 * MM_TO_PX;
+
+    if (usableWidth <= 0 || usableHeight <= 0) return;
+
+    const scaleX = usableWidth  / cardW;
+    const scaleY = usableHeight / cardH;
+    const scale  = Math.min(scaleX, scaleY, 1);
+
+    container.style.transform = `scale(${scale})`;
+    container.style.transformOrigin = 'top left';
+
+    wrapper.style.width  = `${Math.round(cardW * scale)}px`;
+    wrapper.style.height = `${Math.round(cardH * scale)}px`;
+}
+
+let _resizeObserver = null;
+function setupResizeObserver() {
+    const panel = document.getElementById('card-panel');
+    if (!panel) return;
+    if (_resizeObserver) _resizeObserver.disconnect();
+    _resizeObserver = new ResizeObserver(() => {
+        window.requestAnimationFrame(updateMainPreviewScale);
+    });
+    _resizeObserver.observe(panel);
+}
+
+window.addEventListener('resize', () => {
+    window.requestAnimationFrame(updateMainPreviewScale);
+    if (document.getElementById('app-preview-modal').style.display === 'flex') {
+        window.requestAnimationFrame(updateFullscreenScale);
+    }
+});
+
+// =========================================================================
+// 全画面モーダル スケール計算
+// =========================================================================
+function updateFullscreenScale(retry) {
+    const modalContent = document.querySelector('.app-modal-content');
+    const modalTarget  = document.getElementById('app-modal-target');
+    if (!modalContent || !modalTarget) return;
+
+    const cardNode = modalTarget.firstElementChild;
+    if (!cardNode) return;
+
+    cardNode.style.transform = 'none';
+    cardNode.style.transformOrigin = 'center center';
+    cardNode.style.display = 'inline-block';
+
+    const cardRect = cardNode.getBoundingClientRect();
+
+    if ((!cardRect.width || !cardRect.height) && !retry) {
+        setTimeout(() => updateFullscreenScale(true), 50);
+        return;
+    }
+    if (!cardRect.width || !cardRect.height) return;
+
+    const availableWidth  = modalContent.clientWidth;
+    const availableHeight = modalContent.clientHeight;
+
+    const scale = Math.min(
+        availableWidth  / cardRect.width,
+        availableHeight / cardRect.height
+    );
+
+    cardNode.style.transform = `scale(${scale})`;
+}
+
+// 1. 従来の完璧だったPC用 window.print() の完全復活
+document.getElementById('print-btn').addEventListener('click', () => {
+    window.print();
+});
+
+// (iPad) PDF保存ボタンのイベントハンドラを以下に完全に置き換え
+document.getElementById('pdf-download-btn').addEventListener('click', () => {
+    const sourceElement = document.getElementById('card-detail');
+    if (!sourceElement) return;
+
+    // 現在選択中の学生の名前を取得（ファイル名用）
+    let cleanName = "";
+    const activeItem = document.querySelector('.student-item.active');
+    if (activeItem) {
+        const rawText = activeItem.textContent.split('(')[0] || activeItem.textContent.split('［')[0];
+        cleanName = rawText.replace(/[\\/:*?"<>|]/g, '').trim();
+    }
+
+    // 1. 純粋な中身だけのクローンを生成
+    const cloneElement = sourceElement.cloneNode(true);
+
+    // 2. クローン要素のスタイルを厳格に初期化
+    cloneElement.style.transform = 'none';
+    cloneElement.style.webkitTransform = 'none';
+    cloneElement.style.width = '210mm';
+    cloneElement.style.height = '296.8mm'; /* ★2枚目へのはみ出しを防ぐため、高さをわずか0.2mmだけ安全圏に引き締める */
+    cloneElement.style.position = 'static';
+    cloneElement.style.margin = '0';
+    cloneElement.style.padding = '0';
+    cloneElement.style.boxSizing = 'border-box';
+
+    // 3. 外枠のCSS干渉を遮断する専用ラッパー（親箱）
+    const wrapper = document.createElement('div');
+    wrapper.style.width = '210mm';
+    wrapper.style.height = '296.8mm'; /* ★親箱も同様に0.2mm引き締め、改ページ判定のバグを回避 */
+    wrapper.style.padding = '0';
+    wrapper.style.margin = '0';
+    wrapper.style.background = '#ffffff';
+    wrapper.style.overflow = 'hidden'; /* ★万が一の数ピクセルの溢れも強制カット */
+    wrapper.appendChild(cloneElement);
+
+    // 4. html2pdfのオプション設定（ページ溢れ防止を強化）
+    const opt = {
+        margin: 0,
+        filename: cleanName ? `プロフィール_${cleanName}.pdf` : '学生プロフィール.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { 
+            scale: 2, 
+            useCORS: true, 
+            logging: false,
+            scrollX: 0,
+            scrollY: 0
+        },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all', 'css'] } /* ★自動での余計な改ページ（2枚目突入）を強力に禁止 */
+    };
+
+    // 5. 裏側のクリーンなラッパーからPDFを強制生成・ダウンロード
+    html2pdf().set(opt).from(wrapper).save();
+});
+
+// =========================================================================
+
+// 写真フォルダ一括読み込み（PWAモード）
+document.getElementById('photo-folder-input').addEventListener('change', function(e) {
+    const files = e.target.files;
+
+    if (!files || files.length === 0) {
+        setPhotoFolderStatus('', false);
+        return;
+    }
+
+    const loadedCount = buildLocalPhotoMapFromFiles(files);
+
+    if (loadedCount > 0) {
+        setPhotoFolderStatus('写真 ' + loadedCount + ' 枚を読み込みました（ローカルフォルダ優先）', false);
+        savePhotosToIndexedDB(files).catch(function (error) {
+            console.warn('写真の IndexedDB 保存に失敗:', error);
+        });
+    } else {
+        setPhotoFolderStatus('画像ファイルが見つかりませんでした', true);
+    }
+
+    refreshAfterPhotoLoad();
+});
+
+// Excel の ArrayBuffer を解析して画面に反映する（ファイル選択・IndexedDB 復元の共通処理）
+function applyExcelFromArrayBuffer(arrayBuffer) {
+    const data = new Uint8Array(arrayBuffer);
+    const workbook = XLSX.read(data, { type: 'array' });
+
+    const firstSheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[firstSheetName];
+
+    allStudents = XLSX.utils.sheet_to_json(worksheet, { raw: false });
+
+    const rawJsonData = XLSX.utils.sheet_to_json(worksheet, { raw: true });
+    allStudents.forEach(function (student, idx) {
+        if (rawJsonData[idx] && rawJsonData[idx]['生年月日']) {
+            if (!isNaN(rawJsonData[idx]['生年月日'])) {
+                student['生年月日_raw_serial'] = rawJsonData[idx]['生年月日'];
+            }
+        }
+    });
+
+    const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
+    if (rawRows.length > 0) {
+        excelHeaders = rawRows[0];
+    }
+
+    const institutionSheetNames = ['機関情報', '機関名', '学校情報'];
+    let institutionSheetName = '';
+    for (let i = 0; i < institutionSheetNames.length; i++) {
+        if (workbook.SheetNames.includes(institutionSheetNames[i])) {
+            institutionSheetName = institutionSheetNames[i];
+            break;
+        }
+    }
+
+    if (institutionSheetName) {
+        const schoolSheet = workbook.Sheets[institutionSheetName];
+        const schoolRawData = XLSX.utils.sheet_to_json(schoolSheet, { header: 1, raw: false });
+
+        schoolInfo = {};
+        schoolRawData.forEach(function (row) {
+            if (row && row[0]) {
+                const key = row[0].trim();
+                const value = row[1] !== undefined ? row[1] : '';
+                schoolInfo[key] = value;
+            }
+        });
+    } else {
+        schoolInfo = {
+            '機関名': '',
+            'TEL': '',
+            'Email': '',
+            '住所': '',
+            'URL': '',
+            '概要': ''
+        };
+    }
+
+    populateOriginOptions(allStudents);
+    document.getElementById('search-controls').style.display = 'block';
+    document.getElementById('view-mode-toggle').style.display = 'flex';
+    currentFilteredStudents = allStudents;
+    buildInitialStudentDOM(allStudents);
+    renderStudentList(allStudents);
+    renderStudentGrid(allStudents);
+}
+
+document.getElementById('excel-file').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) {
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (loadEvent) {
+        const arrayBuffer = loadEvent.target.result;
+        applyExcelFromArrayBuffer(arrayBuffer);
+        setExcelFileStatus('Excelを読み込みました: ' + file.name, false);
+
+        saveExcelToIndexedDB(arrayBuffer, file.name).catch(function (error) {
+            console.warn('Excel の IndexedDB 保存に失敗:', error);
+            setExcelFileStatus('読み込み成功（保存のみ失敗）: ' + file.name, true);
+        });
+    };
+    reader.readAsArrayBuffer(file);
+});
+
+// 起動時: IndexedDB に保存済みの Excel / 写真を自動復元する
+function restoreSavedDataOnStartup() {
+    // 写真を先に復元してから Excel を読む（一覧描画時に写真が使えるようにする）
+    return loadPhotosFromIndexedDB()
+        .then(function (records) {
+            let photoCount = 0;
+            if (records && records.length > 0) {
+                photoCount = buildLocalPhotoMapFromStoredRecords(records);
+                if (photoCount > 0) {
+                    setPhotoFolderStatus('前回の写真 ' + photoCount + ' 枚を復元しました', false);
+                }
+            }
+            return photoCount;
+        })
+        .then(function (photoCount) {
+            return loadExcelFromIndexedDB().then(function (record) {
+                let excelName = null;
+                if (record && record.data) {
+                    applyExcelFromArrayBuffer(record.data);
+                    excelName = record.fileName ? record.fileName : 'Excel';
+                    setExcelFileStatus('前回の Excel を復元しました: ' + excelName, false);
+                }
+                if (photoCount > 0 && excelName) {
+                    refreshAfterPhotoLoad();
+                }
+                return { photoCount: photoCount, excelName: excelName };
+            });
+        })
+        .catch(function (error) {
+            console.warn('IndexedDB からの復元に失敗:', error);
+            return { photoCount: 0, excelName: null };
+        });
+}
+
+document.getElementById('search-keyword').addEventListener('input', filterStudents);
+document.getElementById('filter-age').addEventListener('input', filterStudents);
+document.getElementById('filter-age').addEventListener('change', filterStudents);
+document.getElementById('filter-license-only').addEventListener('change', filterStudents);
+
+// iPad向け：プルダウン操作後の空打ちを防ぐコントロール設定
+function setupIPadSearchControls() {
+    const filterSelectIds = [
+        'filter-gender',
+        'filter-hometown',
+        'filter-jlpt',
+        'filter-data-status'
+    ];
+
+    filterSelectIds.forEach(function(selectId) {
+        const selectElement = document.getElementById(selectId);
+        if (!selectElement) {
+            return;
+        }
+
+        selectElement.addEventListener('change', function() {
+            // 重い絞り込み処理を次フレームに回し、iOSのピッカー終了処理と競合しないようにする
+            requestAnimationFrame(function() {
+                filterStudents();
+            });
+            // ピッカー閉鎖後も focus が残ると次のタップが無視されるため、明示的に外す
+            setTimeout(function() {
+                selectElement.blur();
+            }, 0);
+        });
+    });
+
+    const templateDropdown = document.getElementById('template-dropdown');
+    if (templateDropdown) {
+        templateDropdown.addEventListener('change', function() {
+            switchTemplate(this.value);
+            setTimeout(function() {
+                templateDropdown.blur();
+            }, 0);
+        });
+    }
+
+    document.querySelectorAll('.thumb-item[data-template]').forEach(function(thumbButton) {
+        const templateValue = thumbButton.getAttribute('data-template');
+        if (!templateValue) {
+            return;
+        }
+
+        thumbButton.addEventListener('click', function() {
+            switchTemplate(templateValue);
+        });
+    });
+}
+
+// グリッド一覧の顔写真エラー専用（メインカード・学校風景画像には一切干渉しない）
+function handleGridFacePhotoError(globalIdx, imgElement) {
+    if (!imgElement) {
+        return;
+    }
+
+    // .student-grid 内かつ .card-photo のみ処理する
+    const grid = imgElement.closest('.student-grid');
+    if (!grid || !imgElement.classList.contains('card-photo')) {
+        return;
+    }
+
+    imgElement.style.display = 'none';
+    if (imgElement.nextElementSibling) {
+        imgElement.nextElementSibling.style.display = 'flex';
+    }
+
+    if (allStudents[globalIdx] && !allStudents[globalIdx].isPhysicalPhotoMissing) {
+        allStudents[globalIdx].isPhysicalPhotoMissing = true;
+        const statusSelect = document.getElementById('filter-data-status');
+        if (statusSelect && statusSelect.value === 'no-photo') {
+            filterStudents();
+        }
+    }
+}
+
+function filterStudents() {
+    const keyword = document.getElementById('search-keyword').value.toLowerCase();
+    const genderQuery = document.getElementById('filter-gender').value;
+    const hometownQuery = document.getElementById('filter-hometown').value.toLowerCase();
+    const ageQuery = document.getElementById('filter-age').value.trim();
+    const jlptQuery = document.getElementById('filter-jlpt').value;
+    const dataStatusQuery = document.getElementById('filter-data-status').value;
+    const licenseOnly = document.getElementById('filter-license-only').checked;
+
+    // 資格列のキー名を動的に解決（excelHeadersが読み込まれていれば使用）
+    const license1Key = (excelHeaders && excelHeaders[8]) ? excelHeaders[8] : "資格（日本語）";
+    const license2Key = (excelHeaders && excelHeaders[9]) ? excelHeaders[9] : "資格（その他）";
+
+    const filtered = allStudents.filter(student => {
+        // ① キーワード検索（資格名のみ or 全列）
+        let matchKeyword = true;
+        if (keyword) {
+            if (licenseOnly) {
+                // 資格（日本語）と資格（その他）の2列のみ対象
+                const val1 = String(student[license1Key] || '').toLowerCase();
+                const val2 = String(student[license2Key] || '').toLowerCase();
+                matchKeyword = val1.includes(keyword) || val2.includes(keyword);
+            } else {
+                matchKeyword = Object.values(student).some(value => String(value || '').toLowerCase().includes(keyword));
+            }
+        }
+
+        // ② 性別フィルター
+        const matchGender = !genderQuery || (student["性別"] && student["性別"] === genderQuery);
+
+        // ③ 出身地フィルター
+        const matchHometown = !hometownQuery || (student["出身地"] && student["出身地"].toLowerCase().includes(hometownQuery));
+
+        // ④ 年齢フィルター
+        const matchAge = !ageQuery || (student["年齢"] && String(student["年齢"]).trim() === ageQuery);
+
+        // ⑤ JLPTフィルター（資格（日本語）列に選択レベルが含まれるか）
+        let matchJlpt = true;
+        if (jlptQuery) {
+            const jlptVal = String(student[license1Key] || '');
+            matchJlpt = jlptVal.includes(jlptQuery);
+        }
+
+        // ⑥ データ状態フィルター
+        if (dataStatusQuery) {
+            if (dataStatusQuery === 'no-message') {
+                // メッセージ未入力の判定（空、未定義、または「ー」）
+                const msg = String(student["メッセージ"] || '').trim();
+                if (msg !== '' && msg !== 'ー' && msg !== 'よろしくお願いします！') return false;
+            } else if (dataStatusQuery === 'no-photo') {
+                // PWAモード: ローカルフォルダ内の Blob URL で判定
+                if (isLocalPhotoMode) {
+                    if (!isStudentPhotoMissing(student)) {
+                        return false;
+                    }
+                } else {
+                    const photoVal = String(student["顔写真"] || '').trim();
+                    const altPhotoVal = String(student["写真ファイル名"] || '').trim();
+                    const isExcelEmpty =
+                        (photoVal === '' || photoVal === 'undefined' || photoVal === 'null' || photoVal === 'ー') &&
+                        (altPhotoVal === '' || altPhotoVal === 'ー');
+
+                    // 【対策②】画面にまだ表示されていなくても、裏で photos/ 相対パスの存在をチェック
+                    if (!isExcelEmpty && student.isPhysicalPhotoMissing === undefined) {
+                        const imgCheck = new Image();
+                        imgCheck.src = getFacePhotoSrc(student);
+                        imgCheck.onerror = function() {
+                            student.isPhysicalPhotoMissing = true;
+                            if (document.getElementById('filter-data-status').value === 'no-photo') {
+                                filterStudents();
+                            }
+                        };
+                        imgCheck.onload = function() {
+                            student.isPhysicalPhotoMissing = false;
+                        };
+                    }
+
+                    if (!isStudentPhotoMissing(student)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        // 最後に、全てのフィルター条件（JLPTやキーワード）が合格した結果を正しく返す
+        return matchKeyword && matchGender && matchHometown && matchAge && matchJlpt;
+    });
+
+    currentFilteredStudents = filtered;
+    renderStudentList(filtered);
+    renderStudentGrid(filtered);
+}
+
+// Excel読み込み時に一度だけ学生リストのDOMを生成し、タップイベントを固定する
+function buildInitialStudentDOM(students) {
+    const listDiv = document.getElementById('student-list');
+    listDiv.innerHTML = '';
+
+    students.forEach((student, idx) => {
+        const item = document.createElement('div');
+        item.className = 'student-item';
+        // 絞り込み時に要素を作り直さないため、配列インデックスを属性に保持する
+        item.setAttribute('data-index', idx);
+
+        const nicknameStr = student["呼称"] ? ` (${student["呼称"]})` : '';
+        item.textContent = `${student["氏名"] || '名前なし'}${nicknameStr}`;
+
+        item.addEventListener('click', () => {
+            currentSelectedIndex = idx;
+            document.querySelectorAll('.student-item').forEach(el => el.classList.remove('active'));
+            item.classList.add('active');
+            generateCardPreview();
+        });
+        listDiv.appendChild(item);
+    });
+}
+
+// 絞り込み時はDOMを破棄せず、表示/非表示と active クラスのみ更新する
+function renderStudentList(filteredStudents) {
+    const listDiv = document.getElementById('student-list');
+    const countSpan = document.getElementById('match-count');
+    countSpan.textContent = filteredStudents.length;
+
+    const items = listDiv.querySelectorAll('.student-item');
+    items.forEach(item => {
+        const idx = parseInt(item.getAttribute('data-index'), 10);
+        const studentData = allStudents[idx];
+
+        // 絞り込み結果に含まれる学生だけ表示する
+        const isMatch = filteredStudents.includes(studentData);
+        item.style.display = isMatch ? 'block' : 'none';
+
+        if (currentSelectedIndex === idx && isMatch) {
+            item.classList.add('active');
+        } else {
+            item.classList.remove('active');
+        }
+    });
+
+    let placeholder = listDiv.querySelector('.no-data-placeholder');
+    if (filteredStudents.length === 0) {
+        if (!placeholder) {
+            placeholder = document.createElement('div');
+            placeholder.className = 'no-data-placeholder';
+            placeholder.style.padding = '20px 0';
+            placeholder.textContent = '該当する学生が見つかりません';
+            listDiv.appendChild(placeholder);
+        }
+        placeholder.style.display = 'block';
+    } else if (placeholder) {
+        placeholder.style.display = 'none';
+    }
+}
+
+function renderStudentGrid(students) {
+    const gridDiv = document.getElementById('student-grid');
+    const countSpan = document.getElementById('grid-match-count');
+    gridDiv.innerHTML = '';
+    if (countSpan) countSpan.textContent = students.length;
+
+    if (students.length === 0) {
+        gridDiv.innerHTML = '<div class="no-data-placeholder" style="padding:40px 0; grid-column:1/-1;">該当する学生が見つかりません</div>';
+        return;
+    }
+
+    students.forEach((student) => {
+        const globalIdx = allStudents.indexOf(student);
+        const card = document.createElement('div');
+        card.className = 'student-card';
+        if (currentSelectedIndex === globalIdx) {
+            card.classList.add('active');
+        }
+
+        // 顔写真HTML（ローカルフォルダ優先 → 相対パス photos/）
+        let photoHTML = '';
+        if (shouldShowStudentPhoto(student)) {
+            const facePhotoSrc = getFacePhotoSrc(student);
+            photoHTML = `
+                <img class="card-photo" src="${facePhotoSrc}" alt="顔写真" onerror="handleGridFacePhotoError(${globalIdx}, this)">
+                <div class="card-photo-placeholder" style="display:none;">👤</div>
+            `;
+        } else {
+            photoHTML = `<div class="card-photo-placeholder" style="display:flex;">👤</div>`;
+        }
+
+        const name = student["氏名"] || '名前なし';
+        const nickname = student["呼称"] || '';
+
+        card.innerHTML = `
+            ${photoHTML}
+            <div class="card-name">${name}</div>
+            ${nickname ? `<div class="card-nickname">${nickname}</div>` : ''}
+        `;
+
+        card.addEventListener('click', () => {
+            currentSelectedIndex = globalIdx;
+            document.querySelectorAll('.student-card').forEach(el => el.classList.remove('active'));
+            card.classList.add('active');
+            document.querySelectorAll('.student-item').forEach(el => el.classList.remove('active'));
+
+            setViewMode('list');
+            generateCardPreview();
+
+            const listItems = document.querySelectorAll('.student-item');
+            listItems.forEach(el => {
+                const expectedText = student["氏名"] || '名前なし';
+                if (el.textContent === expectedText) {
+                    el.classList.add('active');
+                }
+            });
+        });
+
+        gridDiv.appendChild(card);
+    });
+}
+
+function setViewMode(mode) {
+    currentViewMode = mode;
+    const listView = document.getElementById('list-detail-view');
+    const gridView = document.getElementById('grid-view');
+    const btnList = document.getElementById('btn-list-mode');
+    const btnGrid = document.getElementById('btn-grid-mode');
+
+    if (mode === 'grid') {
+        listView.style.display = 'none';
+        gridView.style.display = 'block';
+        btnList.classList.remove('active');
+        btnGrid.classList.add('active');
+        renderStudentGrid(currentFilteredStudents);
+    } else {
+        listView.style.display = 'block';
+        gridView.style.display = 'none';
+        btnList.classList.add('active');
+        btnGrid.classList.remove('active');
+        window.requestAnimationFrame(updateMainPreviewScale);
+    }
+}
+
+function populateOriginOptions(students) {
+    const hometownSelect = document.getElementById('filter-hometown');
+    const origins = new Set();
+    students.forEach(student => {
+        if (student["出身地"]) {
+            origins.add(String(student["出身地"]).trim());
+        }
+    });
+    const sortedOrigins = Array.from(origins).sort((a, b) => a.localeCompare(b, 'ja'));
+    hometownSelect.innerHTML = '<option value="">出身地（全て）</option>';
+    sortedOrigins.forEach(origin => {
+        hometownSelect.innerHTML += `<option value="${origin}">${origin}</option>`;
+    });
+}
+
+function switchTemplate(templateValue) {
+    currentTemplate = templateValue;
+    const dropdown = document.getElementById('template-dropdown');
+    if (dropdown) dropdown.value = templateValue;
+    document.querySelectorAll('.thumb-item').forEach(el => el.classList.remove('active'));
+    const activeThumb = document.getElementById(`thumb-${templateValue}`);
+    if (activeThumb) activeThumb.classList.add('active');
+    if (currentSelectedIndex !== null) {
+        generateCardPreview();
+    }
+}
+
+function generateCardPreview() {
+    if (currentSelectedIndex === null) return;
+    const student = allStudents[currentSelectedIndex];
+
+    const detailDiv = document.getElementById('card-detail');
+    detailDiv.innerHTML = buildCardHTML(currentTemplate, student, schoolInfo, excelHeaders);
+
+    const placeholder = document.getElementById('card-placeholder');
+    const wrapper = document.getElementById('card-scale-wrapper');
+    if (placeholder) placeholder.style.display = 'none';
+    if (wrapper) wrapper.style.display = 'block';
+
+    document.getElementById('print-btn').style.display = 'inline-block';
+    document.getElementById('pdf-download-btn').style.display = 'inline-block';
+    document.getElementById('fullscreen-btn').style.display = 'inline-block';
+
+    window.requestAnimationFrame(updateMainPreviewScale);
+}
+
+function openFullscreen() {
+    const html = document.getElementById('card-detail').innerHTML;
+    if (!html || currentSelectedIndex === null) return;
+    const modalTarget = document.getElementById('app-modal-target');
+    modalTarget.innerHTML = html;
+    document.getElementById('app-preview-modal').style.display = 'flex';
+    document.body.classList.add('modal-open');
+
+    window.requestAnimationFrame(() => {
+        setTimeout(() => updateFullscreenScale(false), 80);
+    });
+}
+
+function closeFullscreen() {
+    const modalTarget = document.getElementById('app-modal-target');
+    const cardNode = modalTarget ? modalTarget.firstElementChild : null;
+    if (cardNode) {
+        cardNode.style.transform = '';
+        cardNode.style.transformOrigin = '';
+        cardNode.style.display = '';
+    }
+    document.getElementById('app-preview-modal').style.display = 'none';
+    document.getElementById('app-modal-target').innerHTML = '';
+    document.body.classList.remove('modal-open');
+}
+
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeFullscreen(); });
+
+document.addEventListener('DOMContentLoaded', () => {
+    initializeThumbnails();
+    setupResizeObserver();
+    setupIPadSearchControls();
+
+    // ── 全画面ボタン ──
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    if (fullscreenBtn) {
+        fullscreenBtn.addEventListener('click', openFullscreen);
+    }
+
+    // ── 前回保存した Excel / 写真を IndexedDB から自動復元 ──
+    restoreSavedDataOnStartup();
+});
+
+// PWA: Service Worker を登録する
+// GitHub Pages など HTTPS 環境でのみ有効（file:// では動作しない）
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js')
+            .then(function (registration) {
+                console.log('Service Worker 登録成功:', registration.scope);
+            })
+            .catch(function (error) {
+                console.warn('Service Worker 登録失敗:', error);
+            });
+    });
+}
+</script>
+</body>
+</html>

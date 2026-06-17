@@ -1,0 +1,363 @@
+/* ==========================================================================
+   プロフィールシートデザイン (A4印刷専用・ガチガチ固定版)
+   ========================================================================== */
+
+/* 外殻: A4サイズ固定・レスポンシブ排除 */
+.template-pattern-01 {
+    width: 210mm;
+    height: 297mm;
+    position: relative;
+    overflow: hidden;
+    background-color: #ffffff;
+    box-sizing: border-box;
+    font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+    color: #333333;
+}
+
+/* 上部および最下部のブラウン装飾帯 */
+.template-pattern-01::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 120mm;
+    height: 38mm;
+    background-color: #614e47;
+    z-index: 1;
+}
+
+.template-pattern-01::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 210mm;
+    height: 12mm;
+    background-color: #2b1f1d;
+    z-index: 1;
+}
+
+/* 右側ダークブラウンエリア背景 */
+.template-pattern-01 .right-background-accent {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 92mm;
+    height: 297mm;
+    background-color: #614e47;
+    z-index: 1;
+}
+
+/* 顔写真切り抜き用の流線型マスク（円を右上に大きく配置） */
+.template-pattern-01 .photo-clip-mask {
+    display: none;
+    position: absolute;
+    top: -50mm;
+    right: -30mm;
+    width: 145mm;
+    height: 145mm;
+    background-color: #ffffff;
+    border-radius: 50%;
+    z-index: 2;
+}
+
+/* 全コマの共通基盤設定 */
+.template-pattern-01 .manga-box {
+    position: absolute;
+    box-sizing: border-box;
+    z-index: 3;
+}
+
+/* --------------------------------------------------------------------------
+   各コンポーネントの位置・装飾詳細（ミリメートル単位で位置を完全固定）
+   -------------------------------------------------------------------------- */
+
+/* 1. 氏名・写真エリア */
+.template-pattern-01 .box-photo {
+    top: 0mm;
+    left: 0mm;
+    width: 210mm;
+    height: 48mm;
+    z-index: 4;
+}
+
+.template-pattern-01 .box-photo .name-area {
+    position: absolute;
+    top: 6mm;
+    left: 12mm;
+    width: 100mm;
+    color: #ffffff;
+}
+
+.template-pattern-01 .box-photo .name-area .name-text {
+    font-size: 24pt;
+    font-weight: bold;
+    letter-spacing: 1px;
+    line-height: 1.2;
+    margin-bottom: 2mm;
+}
+
+.template-pattern-01 .box-photo .name-area .nickname-text {
+    display: block;
+    margin-top: 5mm;
+    font-size: 15pt;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+/* 顔写真配置枠（緩やかな円形カットを再現） */
+.template-pattern-01 .box-photo .photo-frame-face {
+    position: absolute;
+    top: 0mm;
+    right: 0mm;
+    width: 92mm;
+    height: 82mm;
+    overflow: hidden;
+    border-bottom-left-radius: 50% 55%;
+    z-index: 5;
+    background-color: #eaeaea;
+}
+
+.template-pattern-01 .box-photo .photo-frame-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+}
+
+/* 2. 基本情報テーブル（非表示） */
+.template-pattern-01 .box-info {
+    display: none;
+}
+
+/* 3. プロフィール詳細エリア */
+.template-pattern-01 .box-like {
+    top: 52mm;
+    left: 12mm;
+    width: 95mm;
+    border-bottom: 1px dashed #614e47;
+    padding-bottom: 5mm;
+}
+
+.template-pattern-01 .box-like .box-badge {
+    font-size: 16pt;
+    font-weight: bold;
+    color: #2b1f1d;
+    margin-bottom: 5mm;
+    position: relative;
+    padding-left: 6mm;
+}
+
+/* 見出しの三角矢印マーカーをCSSで再現 */
+.template-pattern-01 .box-like .box-badge::before {
+    content: "▶";
+    position: absolute;
+    left: 0;
+    top: 1px;
+    font-size: 12pt;
+    color: #614e47;
+}
+
+.template-pattern-01 .box-like .list-content {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.template-pattern-01 .box-like .list-content li {
+    font-size: 12.5pt;
+    font-weight: bold;
+    line-height: 2.0;
+    margin-bottom: 2mm;
+    color: #000000;
+}
+
+.template-pattern-01 .box-like .list-content li strong {
+    font-weight: bold;
+    color: #333333;
+}
+
+/* 4. 取得資格エリア */
+.template-pattern-01 .box-licenses {
+    top: 132mm;
+    left: 12mm;
+    width: 95mm;
+    border-bottom: 1px dashed #614e47;
+    padding-bottom: 5mm;
+}
+
+/* メイン見出し「取得資格」- プロフィール・メッセージと統一 */
+.template-pattern-01 .box-licenses .license-badge {
+    font-size: 16pt;
+    font-weight: bold;
+    color: #2b1f1d;
+    margin-bottom: 5mm;
+    position: relative;
+    padding-left: 6mm;
+}
+
+.template-pattern-01 .box-licenses .license-badge::before {
+    content: "▶";
+    position: absolute;
+    left: 0;
+    top: 1px;
+    font-size: 12pt;
+    color: #614e47;
+}
+
+/* 小見出し（各資格名） - 統一スタイル */
+.template-pattern-01 .box-licenses .license-title {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #2b1f1d;
+    margin-top: 2mm;
+    margin-bottom: 1.5mm;
+    position: relative;
+    padding-left: 6mm;
+}
+
+.template-pattern-01 .box-licenses .license-title::before {
+    content: "・";
+    position: absolute;
+    left: 0;
+    top: 1px;
+    font-size: 10pt;
+    color: #614e47;
+}
+
+/* 元画像の「N3合格」「特定技能1号」の強烈な赤文字・太字強調を完全再現 */
+.template-pattern-01 .box-licenses .license-text {
+    font-size: 15pt;
+    font-weight: bold;
+    color: #d91414;
+    padding-left: 6mm;
+    margin-bottom: 6mm;
+    letter-spacing: 0.5px;
+}
+
+/* 5. メッセージエリア */
+.template-pattern-01 .box-message {
+    top: 215mm;
+    left: 12mm;
+    width: 95mm;
+}
+
+.template-pattern-01 .box-message .message-badge {
+    font-size: 16pt;
+    font-weight: bold;
+    color: #2b1f1d;
+    margin-bottom: 4mm;
+    position: relative;
+    padding-left: 6mm;
+}
+
+.template-pattern-01 .box-message .message-badge::before {
+    content: "▶";
+    position: absolute;
+    left: 0;
+    top: 1px;
+    font-size: 12pt;
+    color: #614e47;
+}
+
+.template-pattern-01 .box-message .message-text {
+    font-size: 12.5pt;
+    font-weight: bold;
+    line-height: 1.8;
+    color: #111111;
+    text-align: justify;
+}
+
+/* 6. お問い合わせエリア (右側ブラウンの領域内) */
+.template-pattern-01 .box-contact {
+    top: 96mm;
+    right: 8mm;
+    width: 76mm;
+    color: #ffffff;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.4);
+    padding-bottom: 4mm;
+}
+
+.template-pattern-01 .box-contact .contact-title {
+    font-size: 13.5pt;
+    font-weight: bold;
+    margin-bottom: 4mm;
+    border-bottom: 2px solid #ffffff;
+    padding-bottom: 1.5mm;
+    letter-spacing: 1px;
+    word-break: break-all;
+}
+
+.template-pattern-01 .box-contact .contact-content {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.template-pattern-01 .box-contact .contact-content li {
+    font-size: 10pt;
+    line-height: 1.6;
+    margin-bottom: 2mm;
+    word-break: break-all;
+}
+
+/* 概要テキスト（項目の先頭） */
+.template-pattern-01 .box-contact .contact-content li.c-course {
+    font-size: 9.5pt;
+    line-height: 1.5;
+    margin-bottom: 3mm;
+    padding-bottom: 2mm;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.3);
+    color: #f5f0eb;
+}
+
+/* 各種アイコンを擬似要素の絵文字記号でシンプルに再現 */
+.template-pattern-01 .box-contact .contact-content li.c-tel::before { content: "📞  "; }
+.template-pattern-01 .box-contact .contact-content li.c-email::before { content: "✉  "; }
+.template-pattern-01 .box-contact .contact-content li.c-address::before { content: "📍  "; }
+.template-pattern-01 .box-contact .contact-content li.c-url::before { content: "🌐  "; }
+
+/* 7. 学校写真エリア (右側下部・2×2の4枚構成) */
+.template-pattern-01 .box-school-photo {
+    top: 220mm;
+    right: 8mm;
+    width: 76mm;
+    height: 56mm;
+}
+
+.template-pattern-01 .box-school-photo .photo-grid {
+    width: 100%;
+    height: 100%;
+}
+
+/* float レイアウトの高さ崩れを防ぐ */
+.template-pattern-01 .box-school-photo .photo-grid::after {
+    content: "";
+    display: table;
+    clear: both;
+}
+
+.template-pattern-01 .box-school-photo .photo-frame-school {
+    display: block;
+    float: left;
+    width: 36mm;
+    height: 24mm;
+    margin-right: 4mm;
+    margin-bottom: 4mm;
+    background-color: #eaeaea;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+/* 右側のコマの余白を除去 */
+.template-pattern-01 .box-school-photo .photo-frame-school:nth-child(2n) {
+    margin-right: 0;
+}
+
+.template-pattern-01 .box-school-photo .photo-frame-school img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
